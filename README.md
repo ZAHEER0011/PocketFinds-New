@@ -1,73 +1,104 @@
-# Welcome to your Lovable project
+# PocketFinds - Modern eCommerce Store
 
-## Project info
+A fully-featured dropshipping eCommerce website built with React, Vite, TypeScript, and Tailwind CSS, designed to integrate seamlessly with Shopify's Storefront API.
 
-**URL**: https://lovable.dev/projects/81e1b8ed-5be4-4d75-ac1c-7d2477f60c19
+## 🚀 Features
 
-## How can I edit this code?
+- **Modern Design**: Premium red-accented design with dark/light mode toggle
+- **Shopify Integration**: Ready for Shopify Storefront API integration
+- **Product Management**: Full product browsing, filtering, and search
+- **Shopping Cart**: Persistent cart with quantity management
+- **Responsive**: Mobile-first design optimized for all devices
+- **SEO Ready**: Structured for search engine optimization
 
-There are several ways of editing your application.
+## 📋 Setup Instructions
 
-**Use Lovable**
+### 1. Clone and Install
+```bash
+git clone <your-repo-url>
+cd pocketfinds
+npm install
+```
 
-Simply visit the [Lovable Project](https://lovable.dev/projects/81e1b8ed-5be4-4d75-ac1c-7d2477f60c19) and start prompting.
+### 2. Configure Shopify API
+Open `src/lib/shopify.ts` and replace the placeholder values:
 
-Changes made via Lovable will be committed automatically to this repo.
+```typescript
+// Replace these with your actual Shopify credentials
+const SHOPIFY_STORE_DOMAIN = 'your-store-name.myshopify.com';
+const SHOPIFY_STOREFRONT_TOKEN = 'your-storefront-access-token';
+```
 
-**Use your preferred IDE**
+### 3. Get Your Shopify Credentials
 
-If you want to work locally using your own IDE, you can clone this repo and push changes. Pushed changes will also be reflected in Lovable.
+1. **Store Domain**: 
+   - Format: `your-store-name.myshopify.com`
+   - Found in your Shopify admin dashboard
 
-The only requirement is having Node.js & npm installed - [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating)
+2. **Storefront Access Token**:
+   - Go to Shopify Admin → Apps → Manage private apps
+   - Create a private app or use existing one
+   - Enable Storefront API access
+   - Copy the Storefront access token
 
-Follow these steps:
-
-```sh
-# Step 1: Clone the repository using the project's Git URL.
-git clone <YOUR_GIT_URL>
-
-# Step 2: Navigate to the project directory.
-cd <YOUR_PROJECT_NAME>
-
-# Step 3: Install the necessary dependencies.
-npm i
-
-# Step 4: Start the development server with auto-reloading and an instant preview.
+### 4. Start Development
+```bash
 npm run dev
 ```
 
-**Edit a file directly in GitHub**
+## 🛍️ What You Get
 
-- Navigate to the desired file(s).
-- Click the "Edit" button (pencil icon) at the top right of the file view.
-- Make your changes and commit the changes.
+- **Homepage**: Hero section with featured products and collections
+- **Product Pages**: Full product details with variants and reviews
+- **Collection Pages**: Filtered product browsing
+- **Shopping Cart**: Add, remove, and modify cart items
+- **Checkout Flow**: Redirects to Shopify's secure checkout
+- **Mobile Responsive**: Optimized for all screen sizes
+- **Dark/Light Mode**: Theme switching capability
 
-**Use GitHub Codespaces**
+## 🔧 Tech Stack
 
-- Navigate to the main page of your repository.
-- Click on the "Code" button (green button) near the top right.
-- Select the "Codespaces" tab.
-- Click on "New codespace" to launch a new Codespace environment.
-- Edit files directly within the Codespace and commit and push your changes once you're done.
+- **Frontend**: React 18, TypeScript, Vite
+- **Styling**: Tailwind CSS with custom design system
+- **UI Components**: Shadcn/ui with custom variants
+- **API**: Apollo Client for GraphQL (Shopify Storefront API)
+- **State Management**: React Context for cart and theme
 
-## What technologies are used for this project?
+## 📱 Pages Included
 
-This project is built with:
+- `/` - Homepage with hero and featured products
+- `/products` - All products with filtering
+- `/products/:handle` - Individual product detail pages
+- `/collections/:handle` - Collection-specific product pages
+- `/cart` - Shopping cart and checkout
 
-- Vite
-- TypeScript
-- React
-- shadcn-ui
-- Tailwind CSS
+## ⚡ Performance Features
 
-## How can I deploy this project?
+- Lazy loading for images
+- Optimized build with Vite
+- Tree-shaking for minimal bundle size
+- Responsive images with proper alt tags
+- SEO-friendly meta tags and structured data
 
-Simply open [Lovable](https://lovable.dev/projects/81e1b8ed-5be4-4d75-ac1c-7d2477f60c19) and click on Share -> Publish.
+## 🎨 Design System
 
-## Can I connect a custom domain to my Lovable project?
+The app uses a comprehensive design system with:
+- Brand colors (PocketFinds red theme)
+- Typography scale
+- Component variants
+- Consistent spacing
+- Smooth transitions and animations
 
-Yes, you can!
+## 🚢 Deployment
 
-To connect a domain, navigate to Project > Settings > Domains and click Connect Domain.
+Deploy easily to Vercel, Netlify, or any static hosting:
 
-Read more here: [Setting up a custom domain](https://docs.lovable.dev/features/custom-domain#custom-domain)
+```bash
+npm run build
+```
+
+The built files will be in the `dist/` directory.
+
+---
+
+**Note**: This is a frontend-only implementation. All eCommerce functionality (payments, inventory, etc.) is handled by Shopify through their Storefront API and checkout process.
