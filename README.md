@@ -20,8 +20,15 @@ cd pocketfinds
 npm install
 ```
 
-### 2. Configure Shopify API
-Open `src/lib/shopify.ts` and replace the placeholder values:
+### 2. Configure Shopify API (When Ready)
+The app currently runs with mock data. When you're ready to connect to Shopify:
+
+1. **Install Shopify dependencies:**
+```bash
+npm install @apollo/client graphql rxjs
+```
+
+2. **Open `src/lib/shopify.ts` and replace the placeholder values:**
 
 ```typescript
 // Replace these with your actual Shopify credentials
@@ -29,7 +36,7 @@ const SHOPIFY_STORE_DOMAIN = 'your-store-name.myshopify.com';
 const SHOPIFY_STOREFRONT_TOKEN = 'your-storefront-access-token';
 ```
 
-### 3. Get Your Shopify Credentials
+### 3. Get Your Shopify Credentials (When Connecting)
 
 1. **Store Domain**: 
    - Format: `your-store-name.myshopify.com`
@@ -61,7 +68,7 @@ npm run dev
 - **Frontend**: React 18, TypeScript, Vite
 - **Styling**: Tailwind CSS with custom design system
 - **UI Components**: Shadcn/ui with custom variants
-- **API**: Apollo Client for GraphQL (Shopify Storefront API)
+- **API**: Ready for Apollo Client/GraphQL (Shopify Storefront API)
 - **State Management**: React Context for cart and theme
 
 ## 📱 Pages Included
