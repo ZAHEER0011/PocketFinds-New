@@ -7,24 +7,22 @@ import { Separator } from '@/components/ui/separator';
 const footerLinks = {
   shop: [
     { name: 'All Products', href: '/products' },
-    { name: 'Lifestyle', href: '/collections/lifestyle' },
-    { name: 'Home & Garden', href: '/collections/home-garden' },
-    { name: 'Tech Gadgets', href: '/collections/tech-gadgets' },
-    { name: 'Sale Items', href: '/collections/sale' },
+    // { name: 'Lifestyle', href: '/collections/lifestyle' },
+    // { name: 'Home & Garden', href: '/collections/home-garden' },
+    // { name: 'Tech Gadgets', href: '/collections/tech-gadgets' },
+    // { name: 'Sale Items', href: '/collections/sale' },
   ],
   support: [
-    { name: 'Contact Us', href: '/contact' },
-    { name: 'FAQ', href: '/faq' },
-    { name: 'Shipping Info', href: '/shipping' },
-    { name: 'Returns', href: '/returns' },
-    { name: 'Size Guide', href: '/size-guide' },
+    { name: 'Contact Us', href: '/contact-us' },
+    { name: 'Shipping Policy', href: '/shipping-policy' },
+    { name: 'Refund & Cancellation', href: '/refund-and-cancellation-policy' },
   ],
   company: [
-    { name: 'About Us', href: '/about' },
-    { name: 'Privacy Policy', href: '/privacy' },
-    { name: 'Terms of Service', href: '/terms' },
-    { name: 'Affiliate Program', href: '/affiliate' },
-    { name: 'Blog', href: '/blog' },
+    // { name: 'About Us', href: '/about' },
+    { name: 'Privacy Policy', href: '/privacy-policy' },
+    { name: 'Terms of Service', href: '/terms-of-service' },
+    // { name: 'Affiliate Program', href: '/affiliate' },
+    // { name: 'Blog', href: '/blog' },
   ],
 };
 
@@ -44,13 +42,12 @@ export default function Footer() {
             {/* Brand & Newsletter */}
             <div className="lg:col-span-2 space-y-6">
               <div>
-                <Link to="/" className="flex items-center space-x-2">
-                  <div className="h-8 w-8 rounded-lg bg-gradient-hero flex items-center justify-center">
-                    <span className="text-sm font-bold text-white">PF</span>
-                  </div>
-                  <span className="font-heading text-xl font-bold text-foreground">
-                    PocketFinds
-                  </span>
+                <Link to="/" className="flex items-center">
+                  <img 
+                    src="/logo.png" 
+                    alt="PocketFinds Logo" 
+                    className="w-64 object-contain dark:brightness-0 dark:invert transition-all duration-200"
+                  />
                 </Link>
                 <p className="mt-4 text-sm text-muted-foreground max-w-md">
                   Your trusted destination for curated lifestyle products, innovative gadgets, 
@@ -59,7 +56,7 @@ export default function Footer() {
               </div>
 
               {/* Newsletter */}
-              <div className="space-y-4">
+              {/* <div className="space-y-4">
                 <h4 className="font-semibold text-foreground">Stay Updated</h4>
                 <p className="text-sm text-muted-foreground">
                   Subscribe to get special offers, early access to sales, and new product alerts.
@@ -74,21 +71,21 @@ export default function Footer() {
                     Subscribe
                   </Button>
                 </div>
-              </div>
+              </div> */}
 
               {/* Contact Info */}
               <div className="space-y-3">
                 <div className="flex items-center gap-3 text-sm">
                   <Phone className="h-4 w-4 text-brand-red" />
-                  <span className="text-muted-foreground">+1 (555) 123-4567</span>
+                  <span className="text-muted-foreground">+91 9589260910</span>
                 </div>
                 <div className="flex items-center gap-3 text-sm">
                   <Mail className="h-4 w-4 text-brand-red" />
-                  <span className="text-muted-foreground">support@pocketfinds.com</span>
+                  <span className="text-muted-foreground">pocketfinds.store@gmail.com</span>
                 </div>
                 <div className="flex items-center gap-3 text-sm">
                   <MapPin className="h-4 w-4 text-brand-red" />
-                  <span className="text-muted-foreground">San Francisco, CA</span>
+                  <span className="text-muted-foreground">Indore, IN</span>
                 </div>
               </div>
             </div>
@@ -179,10 +176,10 @@ export default function Footer() {
             <span className="text-sm text-muted-foreground">We accept:</span>
             <div className="flex items-center gap-1">
               <div className="px-2 py-1 bg-background rounded text-xs font-medium border">
-                VISA
+                CARDS
               </div>
               <div className="px-2 py-1 bg-background rounded text-xs font-medium border">
-                MC
+                UPI
               </div>
               <div className="px-2 py-1 bg-background rounded text-xs font-medium border">
                 COD

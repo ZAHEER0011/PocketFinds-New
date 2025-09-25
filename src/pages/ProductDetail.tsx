@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { Star, Heart, Share2, Minus, Plus, ShoppingCart, Shield, Truck, RotateCcw } from 'lucide-react';
 import Header from '@/components/Header';
@@ -10,91 +10,100 @@ import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
 import { useCart } from '@/contexts/CartContext';
-import { formatPrice } from '@/lib/shopify';
+import { formatPrice, isShopifyConfigured, fetchProductByHandle, fetchAllProducts } from '@/lib/shopify';
 import { toast } from '@/hooks/use-toast';
-
-// Mock product data - replace with real Shopify query
-const mockProduct = {
-  id: '1',
-  title: 'Smart Wireless Earbuds Pro',
-  handle: 'smart-wireless-earbuds-pro',
-  description: 'Experience premium sound quality with our latest Smart Wireless Earbuds Pro featuring active noise cancellation, premium drivers, and all-day battery life.',
-  descriptionHtml: '<p>Experience premium sound quality with our latest <strong>Smart Wireless Earbuds Pro</strong> featuring:</p><ul><li>Active noise cancellation</li><li>Premium drivers for crystal-clear audio</li><li>All-day battery life (8+ hours)</li><li>IPX7 water resistance</li><li>Touch controls</li></ul>',
-  images: [
-    { id: '1', url: 'https://images.unsplash.com/photo-1572569511254-d8f925fe2cbb?w=800', altText: 'Wireless Earbuds' },
-    { id: '2', url: 'https://images.unsplash.com/photo-1590658165838-15c82bec42c8?w=800', altText: 'Wireless Earbuds Side View' },
-    { id: '3', url: 'https://images.unsplash.com/photo-1583394838336-acd977736f90?w=800', altText: 'Wireless Earbuds Case' }
-  ],
-  variants: [
-    {
-      id: 'v1',
-      title: 'Black',
-      availableForSale: true,
-      quantityAvailable: 15,
-      price: { amount: '89.99', currencyCode: 'USD' },
-      compareAtPrice: { amount: '149.99', currencyCode: 'USD' },
-      selectedOptions: [{ name: 'Color', value: 'Black' }]
-    },
-    {
-      id: 'v2', 
-      title: 'White',
-      availableForSale: true,
-      quantityAvailable: 8,
-      price: { amount: '89.99', currencyCode: 'USD' },
-      compareAtPrice: { amount: '149.99', currencyCode: 'USD' },
-      selectedOptions: [{ name: 'Color', value: 'White' }]
-    }
-  ],
-  options: [
-    { id: 'option1', name: 'Color', values: ['Black', 'White'] }
-  ],
-  priceRange: {
-    minVariantPrice: { amount: '89.99', currencyCode: 'USD' },
-    maxVariantPrice: { amount: '89.99', currencyCode: 'USD' }
-  }
-};
-
-// Mock related products
-const relatedProducts = [
-  {
-    id: '2',
-    title: 'Phone Case Pro',
-    handle: 'phone-case-pro',
-    images: [{ id: '2', url: 'https://images.unsplash.com/photo-1601972599720-0000d3e1dd50?w=400', altText: 'Phone Case' }],
-    variants: [{ id: 'v2', title: 'Default', availableForSale: true, price: { amount: '19.99', currencyCode: 'USD' } }],
-    priceRange: { minVariantPrice: { amount: '19.99', currencyCode: 'USD' }, maxVariantPrice: { amount: '19.99', currencyCode: 'USD' } }
-  }
-];
 
 export default function ProductDetail() {
   const { handle } = useParams();
   const { addToCart } = useCart();
-  const [selectedVariant, setSelectedVariant] = useState(mockProduct.variants[0]);
+  const [product, setProduct] = useState<any>(null);
+  const [relatedProducts, setRelatedProducts] = useState<any[]>([]);
+  const [selectedVariant, setSelectedVariant] = useState<any | null>(null);
   const [selectedImage, setSelectedImage] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [isLiked, setIsLiked] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const loadProduct = async () => {
+      if (!handle || !isShopifyConfigured()) {
+        setProduct(null);
+        setLoading(false);
+        return;
+      }
+
+      try {
+        const [productData, allProducts] = await Promise.all([
+          fetchProductByHandle(handle),
+          fetchAllProducts(4) // Get 4 products for related products
+        ]);
+
+        setProduct(productData);
+        if (productData?.variants && productData.variants.length > 0) {
+          setSelectedVariant(productData.variants[0]);
+        }
+
+        // Filter out current product from related products
+        const related = allProducts.filter(p => p.handle !== handle).slice(0, 3);
+        setRelatedProducts(related);
+      } catch (err) {
+        console.error('Shopify fetch error (ProductDetail):', err);
+        setProduct(null);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadProduct();
+  }, [handle]);
 
   const handleAddToCart = () => {
+    if (!product || !selectedVariant) {
+      toast({
+        title: "Error",
+        description: "Please select a valid product option.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (!selectedVariant.availableForSale) {
+      toast({
+        title: "Out of Stock",
+        description: "This product is currently unavailable.",
+        variant: "destructive",
+      });
+      return;
+    }
+
     addToCart({
       variantId: selectedVariant.id,
-      productId: mockProduct.id,
-      title: mockProduct.title,
-      handle: mockProduct.handle,
+      productId: product.id,
+      title: product.title,
+      handle: product.handle,
       quantity,
       price: selectedVariant.price,
-      image: mockProduct.images[0],
+      image: product.images?.[0] || null,
       variant: {
         id: selectedVariant.id,
         title: selectedVariant.title,
         availableForSale: selectedVariant.availableForSale,
       },
     });
+
+    toast({
+      title: "Added to cart!",
+      description: `${quantity} ${product.title} added to your cart.`,
+    });
   };
 
   const handleShare = () => {
+    if (!product) return;
+    
     navigator.share?.({
-      title: mockProduct.title,
-      text: mockProduct.description,
+      title: product.title,
+      text: product.description,
       url: window.location.href,
     }).catch(() => {
       toast({
@@ -104,8 +113,58 @@ export default function ProductDetail() {
     });
   };
 
-  const discountPercentage = selectedVariant.compareAtPrice ? 
+  const discountPercentage = selectedVariant?.compareAtPrice ? 
     Math.round(((parseFloat(selectedVariant.compareAtPrice.amount) - parseFloat(selectedVariant.price.amount)) / parseFloat(selectedVariant.compareAtPrice.amount)) * 100) : 0;
+
+  const hasSpecifications = product?.tags && product.tags.some((tag: string) =>
+    tag.toLowerCase().includes('spec') ||
+    tag.toLowerCase().includes('feature') ||
+    tag.toLowerCase().includes('tech')
+  );
+
+  const hasReviews = product?.tags && product.tags.some((tag: string) =>
+    tag.toLowerCase().includes('review') ||
+    tag.toLowerCase().includes('rating') ||
+    tag.toLowerCase().includes('testimonial')
+  );
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background">
+        <Header />
+        <main className="container mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <div className="text-center py-12">
+            <p className="text-muted-foreground">Loading product...</p>
+          </div>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+
+  if (!product) {
+    return (
+      <div className="min-h-screen bg-background">
+        <Header />
+        <main className="container mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <div className="text-center py-12">
+            <p className="text-muted-foreground">Much more products are coming — this product will appear once added in Shopify admin.</p>
+            <Button asChild className="mt-4">
+              <Link to="/products">Browse All Products</Link>
+            </Button>
+          </div>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+
+  const productImages = product?.images || [];
+  const productVariants = product?.variants || [];
+
+  // Handle image loading with fallback
+  const mainImage = productImages[selectedImage];
+  const hasMultipleImages = productImages.length > 1;
 
   return (
     <div className="min-h-screen bg-background">
@@ -125,7 +184,7 @@ export default function ProductDetail() {
               </BreadcrumbItem>
               <BreadcrumbSeparator />
               <BreadcrumbItem>
-                <BreadcrumbPage>{mockProduct.title}</BreadcrumbPage>
+                <BreadcrumbPage>{product.title}</BreadcrumbPage>
               </BreadcrumbItem>
             </BreadcrumbList>
           </Breadcrumb>
@@ -136,30 +195,47 @@ export default function ProductDetail() {
           {/* Product Images */}
           <div className="space-y-4">
             <div className="aspect-square overflow-hidden rounded-xl bg-muted">
-              <img
-                src={mockProduct.images[selectedImage]?.url}
-                alt={mockProduct.images[selectedImage]?.altText}
-                className="h-full w-full object-cover"
-              />
+              {mainImage ? (
+                <img
+                  src={mainImage.url}
+                  alt={mainImage.altText || product.title}
+                  className="h-full w-full object-cover"
+                  onError={(e) => {
+                    e.currentTarget.src = '/placeholder.svg';
+                  }}
+                />
+              ) : (
+                <div className="h-full w-full flex items-center justify-center bg-muted">
+                  <div className="text-center text-muted-foreground">
+                    <ShoppingCart className="h-12 w-12 mx-auto mb-2 opacity-50" />
+                    <p className="text-sm">No Image Available</p>
+                  </div>
+                </div>
+              )}
             </div>
-            
-            <div className="flex gap-4 overflow-x-auto">
-              {mockProduct.images.map((image, index) => (
-                <button
-                  key={image.id}
-                  onClick={() => setSelectedImage(index)}
-                  className={`flex-shrink-0 w-20 h-20 rounded-lg overflow-hidden border-2 transition-colors ${
-                    selectedImage === index ? 'border-brand-red' : 'border-transparent'
-                  }`}
-                >
-                  <img
-                    src={image.url}
-                    alt={image.altText}
-                    className="h-full w-full object-cover"
-                  />
-                </button>
-              ))}
-            </div>
+
+            {hasMultipleImages && (
+              <div className="flex gap-4 overflow-x-auto">
+                {productImages.map((image: any, index: number) => (
+                  <button
+                    key={image.url}
+                    onClick={() => setSelectedImage(index)}
+                    className={`flex-shrink-0 w-20 h-20 rounded-lg overflow-hidden border-2 transition-colors ${
+                      selectedImage === index ? 'border-brand-red' : 'border-transparent'
+                    }`}
+                  >
+                    <img
+                      src={image.url}
+                      alt={image.altText || product.title}
+                      className="h-full w-full object-cover"
+                      onError={(e) => {
+                        e.currentTarget.src = '/placeholder.svg';
+                      }}
+                    />
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Product Info */}
@@ -170,7 +246,7 @@ export default function ProductDetail() {
                   {[...Array(5)].map((_, i) => (
                     <Star key={i} className={`h-4 w-4 ${i < 4 ? 'fill-yellow-400 text-yellow-400' : 'text-muted-foreground'}`} />
                   ))}
-                  <span className="text-sm text-muted-foreground ml-1">(127 reviews)</span>
+                  <span className="text-sm text-muted-foreground ml-1">(4.0)</span>
                 </div>
                 {discountPercentage > 0 && (
                   <Badge variant="destructive" className="bg-brand-red">
@@ -180,14 +256,14 @@ export default function ProductDetail() {
               </div>
               
               <h1 className="text-3xl font-heading font-bold text-foreground mb-4">
-                {mockProduct.title}
+                {product.title}
               </h1>
               
               <div className="flex items-center gap-3 mb-4">
                 <span className="text-3xl font-bold text-foreground">
-                  {formatPrice(selectedVariant.price.amount, selectedVariant.price.currencyCode)}
+                  {selectedVariant ? formatPrice(selectedVariant.price.amount, selectedVariant.price.currencyCode) : 'Price not available'}
                 </span>
-                {selectedVariant.compareAtPrice && (
+                {selectedVariant?.compareAtPrice && (
                   <span className="text-xl text-muted-foreground line-through">
                     {formatPrice(selectedVariant.compareAtPrice.amount, selectedVariant.compareAtPrice.currencyCode)}
                   </span>
@@ -195,29 +271,38 @@ export default function ProductDetail() {
               </div>
               
               <p className="text-muted-foreground">
-                {mockProduct.description}
+                {product.description}
               </p>
             </div>
 
-            {/* Color Options */}
-            <div>
-              <h3 className="font-semibold text-foreground mb-3">Color</h3>
-              <div className="flex gap-3">
-                {mockProduct.variants.map((variant) => (
-                  <button
-                    key={variant.id}
-                    onClick={() => setSelectedVariant(variant)}
-                    className={`px-4 py-2 rounded-lg border transition-colors ${
-                      selectedVariant.id === variant.id
-                        ? 'border-brand-red bg-brand-red text-brand-red-foreground'
-                        : 'border-input hover:border-brand-red'
-                    }`}
-                  >
-                    {variant.title}
-                  </button>
-                ))}
+            {/* Color/Variant Options - Only show if there are multiple variants with different titles */}
+            {productVariants.length > 1 && (
+              <div>
+                <h3 className="font-semibold text-foreground mb-3">
+                  {productVariants.some(v => v.title.toLowerCase().includes('color') || 
+                                            v.title.toLowerCase().includes('red') || 
+                                            v.title.toLowerCase().includes('blue') || 
+                                            v.title.toLowerCase().includes('green') ||
+                                            v.title.toLowerCase().includes('black') ||
+                                            v.title.toLowerCase().includes('white')) ? 'Color' : 'Options'}
+                </h3>
+                <div className="flex gap-3">
+                  {productVariants.map((variant) => (
+                    <button
+                      key={variant.id}
+                      onClick={() => setSelectedVariant(variant)}
+                      className={`px-4 py-2 rounded-lg border transition-colors ${
+                        selectedVariant?.id === variant.id
+                          ? 'border-brand-red bg-brand-red text-brand-red-foreground'
+                          : 'border-input hover:border-brand-red'
+                      }`}
+                    >
+                      {variant.title}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Quantity */}
             <div>
@@ -243,7 +328,7 @@ export default function ProductDetail() {
                   </Button>
                 </div>
                 <span className="text-sm text-muted-foreground">
-                  {selectedVariant.quantityAvailable} in stock
+                  {selectedVariant?.quantityAvailable || 'In stock'}
                 </span>
               </div>
             </div>
@@ -253,7 +338,7 @@ export default function ProductDetail() {
               <div className="flex gap-3">
                 <Button
                   onClick={handleAddToCart}
-                  disabled={!selectedVariant.availableForSale}
+                  disabled={!selectedVariant?.availableForSale}
                   className="flex-1"
                   variant="brand"
                   size="lg"
@@ -302,46 +387,60 @@ export default function ProductDetail() {
 
         {/* Product Details Tabs */}
         <Tabs defaultValue="description" className="mb-16">
-          <TabsList className="grid w-full grid-cols-3">
+          <TabsList className={`grid w-full ${hasSpecifications && hasReviews ? 'grid-cols-3' : hasSpecifications || hasReviews ? 'grid-cols-2' : 'grid-cols-1'}`}>
             <TabsTrigger value="description">Description</TabsTrigger>
-            <TabsTrigger value="specifications">Specifications</TabsTrigger>
-            <TabsTrigger value="reviews">Reviews (127)</TabsTrigger>
+            {hasSpecifications && <TabsTrigger value="specifications">Specifications</TabsTrigger>}
+            {hasReviews && <TabsTrigger value="reviews">Reviews</TabsTrigger>}
           </TabsList>
-          
+
           <TabsContent value="description" className="mt-6">
-            <div 
-              className="prose max-w-none text-foreground"
-              dangerouslySetInnerHTML={{ __html: mockProduct.descriptionHtml }}
-            />
+            <div className="prose max-w-none text-foreground">
+              {product.descriptionHtml ? (
+                <div dangerouslySetInnerHTML={{ __html: product.descriptionHtml }} />
+              ) : (
+                <p>{product.description}</p>
+              )}
+            </div>
           </TabsContent>
-          
-          <TabsContent value="specifications" className="mt-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div>
-                <h4 className="font-semibold text-foreground mb-3">Technical Specs</h4>
-                <dl className="space-y-2">
-                  <div className="flex justify-between">
-                    <dt className="text-muted-foreground">Battery Life</dt>
-                    <dd className="text-foreground">8+ hours</dd>
-                  </div>
-                  <div className="flex justify-between">
-                    <dt className="text-muted-foreground">Water Resistance</dt>
-                    <dd className="text-foreground">IPX7</dd>
-                  </div>
-                  <div className="flex justify-between">
-                    <dt className="text-muted-foreground">Connectivity</dt>
-                    <dd className="text-foreground">Bluetooth 5.2</dd>
-                  </div>
-                </dl>
+
+          {hasSpecifications && (
+            <TabsContent value="specifications" className="mt-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                  <h4 className="font-semibold text-foreground mb-3">Product Specifications</h4>
+                  <dl className="space-y-2">
+                    {product.tags && product.tags.map((tag: string) => (
+                      <div key={tag} className="flex justify-between">
+                        <dt className="text-muted-foreground">{tag}</dt>
+                        <dd className="text-foreground">✓ Available</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
               </div>
-            </div>
-          </TabsContent>
-          
-          <TabsContent value="reviews" className="mt-6">
-            <div className="text-center py-8">
-              <p className="text-muted-foreground">Reviews coming soon...</p>
-            </div>
-          </TabsContent>
+            </TabsContent>
+          )}
+
+          {hasReviews && (
+            <TabsContent value="reviews" className="mt-6">
+              <div className="space-y-4">
+                <div className="flex items-center gap-4">
+                  <div className="text-center">
+                    <div className="text-2xl font-bold text-foreground">4.0</div>
+                    <div className="flex items-center justify-center gap-1">
+                      {[...Array(5)].map((_, i) => (
+                        <Star key={i} className={`h-4 w-4 ${i < 4 ? 'fill-yellow-400 text-yellow-400' : 'text-muted-foreground'}`} />
+                      ))}
+                    </div>
+                    <div className="text-sm text-muted-foreground">Based on customer reviews</div>
+                  </div>
+                </div>
+                <div className="border rounded-lg p-4">
+                  <p className="text-muted-foreground">Customer reviews will be displayed here once available.</p>
+                </div>
+              </div>
+            </TabsContent>
+          )}
         </Tabs>
 
         {/* Related Products */}

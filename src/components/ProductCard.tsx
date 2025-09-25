@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Heart, ShoppingCart, Eye, Star } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { useCart } from '@/contexts/CartContext';
 import { formatPrice } from '@/lib/shopify';
+import { useWishlist } from '@/contexts/WishlistContext';
 import { toast } from '@/hooks/use-toast';
 
 interface ProductImage {
@@ -53,13 +54,17 @@ interface ProductCardProps {
 }
 
 export default function ProductCard({ product, showQuickView = true }: ProductCardProps) {
-  const [isLiked, setIsLiked] = useState(false);
+  const { toggle, isInWishlist } = useWishlist();
+  const isLiked = isInWishlist(product.id);
   const [imageLoaded, setImageLoaded] = useState(false);
   const { addToCart } = useCart();
 
-  const mainImage = product.images[0];
-  const secondaryImage = product.images[1];
-  const firstVariant = product.variants[0];
+  const mainImage = product.images?.[0];
+  const secondaryImage = product.images?.[1];
+  const firstVariant = product.variants?.[0];
+  
+  // Check if any variant is available for sale
+  const isAvailable = product.variants?.some(variant => variant.availableForSale) || false;
   
   const hasDiscount = firstVariant?.compareAtPrice && 
     parseFloat(firstVariant.compareAtPrice.amount) > parseFloat(firstVariant.price.amount);
@@ -100,7 +105,13 @@ export default function ProductCard({ product, showQuickView = true }: ProductCa
   const handleWishlist = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    setIsLiked(!isLiked);
+    toggle({
+      id: product.id,
+      title: product.title,
+      handle: product.handle,
+      image: mainImage ? { url: mainImage.url, altText: mainImage.altText } : null,
+      price: firstVariant?.price || { amount: product.priceRange.minVariantPrice.amount, currencyCode: product.priceRange.minVariantPrice.currencyCode },
+    });
     toast({
       title: isLiked ? "Removed from wishlist" : "Added to wishlist",
       description: `${product.title} has been ${isLiked ? 'removed from' : 'added to'} your wishlist.`,
@@ -112,7 +123,7 @@ export default function ProductCard({ product, showQuickView = true }: ProductCa
       <Link to={`/products/${product.handle}`} className="block">
         {/* Image Container */}
         <div className="relative aspect-square overflow-hidden bg-muted/50 rounded-t-lg">
-          {mainImage && (
+          {mainImage ? (
             <>
               <img
                 src={mainImage.url}
@@ -121,6 +132,7 @@ export default function ProductCard({ product, showQuickView = true }: ProductCa
                   secondaryImage ? 'group-hover:opacity-0' : ''
                 } ${imageLoaded ? 'opacity-100' : 'opacity-0'}`}
                 onLoad={() => setImageLoaded(true)}
+                onError={() => setImageLoaded(true)}
               />
               {secondaryImage && (
                 <img
@@ -130,6 +142,13 @@ export default function ProductCard({ product, showQuickView = true }: ProductCa
                 />
               )}
             </>
+          ) : (
+            <div className="h-full w-full flex items-center justify-center bg-muted">
+              <div className="text-center text-muted-foreground">
+                <ShoppingCart className="h-12 w-12 mx-auto mb-2 opacity-50" />
+                <p className="text-sm">No Image</p>
+              </div>
+            </div>
           )}
 
           {/* Badges */}
@@ -139,7 +158,7 @@ export default function ProductCard({ product, showQuickView = true }: ProductCa
                 -{discountPercentage}%
               </Badge>
             )}
-            {!firstVariant?.availableForSale && (
+            {!isAvailable && (
               <Badge variant="secondary">
                 Out of Stock
               </Badge>

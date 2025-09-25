@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import Header from '@/components/Header';
 import Hero from '@/components/Hero';
 import ProductGrid from '@/components/ProductGrid';
@@ -6,16 +7,16 @@ import { Button } from '@/components/ui/button';
 import { ArrowRight, Sparkles, TrendingUp, Zap } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Badge } from '@/components/ui/badge';
+import { isShopifyConfigured, fetchCollections, fetchAllProducts } from '@/lib/shopify';
 
-// Mock featured collections data
-const featuredCollections = [
+// Default collections for when Shopify is not configured
+const defaultCollections = [
   {
     id: '1',
     title: 'Tech Gadgets',
     handle: 'tech-gadgets',
     description: 'Latest tech innovations',
-    image: 'https://images.unsplash.com/photo-1468436385273-88b7037b0e28?w=400',
-    productCount: 156,
+    image: { url: 'https://images.unsplash.com/photo-1468436385273-88b7037b0e28?w=400', altText: 'Tech Gadgets' },
     icon: Zap,
   },
   {
@@ -23,8 +24,7 @@ const featuredCollections = [
     title: 'Home Essentials',
     handle: 'home-essentials',
     description: 'Smart home solutions',
-    image: 'https://images.unsplash.com/photo-1586023492125-27b2c045efd7?w=400',
-    productCount: 89,
+    image: { url: 'https://images.unsplash.com/photo-1586023492125-27b2c045efd7?w=400', altText: 'Home Essentials' },
     icon: Sparkles,
   },
   {
@@ -32,95 +32,46 @@ const featuredCollections = [
     title: 'Trending Now',
     handle: 'trending',
     description: 'Most popular items',
-    image: 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=400',
-    productCount: 43,
+    image: { url: 'https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=400', altText: 'Trending Now' },
     icon: TrendingUp,
   },
 ];
 
-// Mock featured products (subset of main products)
-const featuredProducts = [
-  {
-    id: '1',
-    title: 'Smart Wireless Earbuds Pro',
-    handle: 'smart-wireless-earbuds-pro',
-    description: 'Premium sound quality with active noise cancellation',
-    images: [
-      { id: '1', url: 'https://images.unsplash.com/photo-1572569511254-d8f925fe2cbb?w=400', altText: 'Wireless Earbuds' }
-    ],
-    variants: [{
-      id: 'v1',
-      title: 'Default',
-      availableForSale: true,
-      price: { amount: '89.99', currencyCode: 'USD' },
-      compareAtPrice: { amount: '149.99', currencyCode: 'USD' }
-    }],
-    priceRange: {
-      minVariantPrice: { amount: '89.99', currencyCode: 'USD' },
-      maxVariantPrice: { amount: '89.99', currencyCode: 'USD' }
-    }
-  },
-  {
-    id: '2',
-    title: 'LED Smart Bulb Set',
-    handle: 'led-smart-bulb-set',
-    description: '16 million colors, voice control compatible',
-    images: [
-      { id: '2', url: 'https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=400', altText: 'Smart Bulb' }
-    ],
-    variants: [{
-      id: 'v2',
-      title: 'Default',
-      availableForSale: true,
-      price: { amount: '24.99', currencyCode: 'USD' }
-    }],
-    priceRange: {
-      minVariantPrice: { amount: '24.99', currencyCode: 'USD' },
-      maxVariantPrice: { amount: '24.99', currencyCode: 'USD' }
-    }
-  },
-  {
-    id: '3',
-    title: 'Portable Phone Stand',
-    handle: 'portable-phone-stand',
-    description: 'Adjustable desk stand for phones and tablets',
-    images: [
-      { id: '3', url: 'https://images.unsplash.com/photo-1580910051074-3eb694886505?w=400', altText: 'Phone Stand' }
-    ],
-    variants: [{
-      id: 'v3',
-      title: 'Default',
-      availableForSale: true,
-      price: { amount: '15.99', currencyCode: 'USD' },
-      compareAtPrice: { amount: '29.99', currencyCode: 'USD' }
-    }],
-    priceRange: {
-      minVariantPrice: { amount: '15.99', currencyCode: 'USD' },
-      maxVariantPrice: { amount: '15.99', currencyCode: 'USD' }
-    }
-  },
-  {
-    id: '4',
-    title: 'USB-C Hub 7-in-1',
-    handle: 'usb-c-hub-7-in-1',
-    description: 'Multi-port hub with HDMI, USB 3.0, and card readers',
-    images: [
-      { id: '4', url: 'https://images.unsplash.com/photo-1625842268584-8f3296236761?w=400', altText: 'USB Hub' }
-    ],
-    variants: [{
-      id: 'v4',
-      title: 'Default',
-      availableForSale: true,
-      price: { amount: '39.99', currencyCode: 'USD' }
-    }],
-    priceRange: {
-      minVariantPrice: { amount: '39.99', currencyCode: 'USD' },
-      maxVariantPrice: { amount: '39.99', currencyCode: 'USD' }
-    }
-  }
-];
-
 export default function Index() {
+  const [collections, setCollections] = useState<any[]>(defaultCollections);
+  const [featuredProducts, setFeaturedProducts] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const loadData = async () => {
+      if (!isShopifyConfigured()) {
+        setCollections(defaultCollections);
+        setFeaturedProducts([]);
+        setLoading(false);
+        return;
+      }
+      
+      try {
+        const [collectionsData, productsData] = await Promise.all([
+          fetchCollections(12),
+          fetchAllProducts(8) // featured: first 8
+        ]);
+        
+        // Use fetched collections if available, otherwise fall back to default
+        setCollections(collectionsData.length > 0 ? collectionsData : defaultCollections);
+        setFeaturedProducts(productsData);
+      } catch (err) {
+        console.error('Shopify fetch error (Index):', err);
+        setCollections(defaultCollections);
+        setFeaturedProducts([]);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadData();
+  }, []);
+
   return (
     <div className="min-h-screen bg-background">
       <Header />
@@ -130,7 +81,7 @@ export default function Index() {
         <Hero />
         
         {/* Featured Collections */}
-        <section className="py-16 bg-muted/20">
+        {/* <section className="py-16 bg-muted/20">
           <div className="container mx-auto px-4 sm:px-6 lg:px-8">
             <div className="text-center mb-12">
               <Badge variant="outline" className="mb-4 border-brand-red text-brand-red">
@@ -145,25 +96,25 @@ export default function Index() {
             </div>
             
             <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-              {featuredCollections.map((collection) => (
+              {collections.slice(0, 3).map((collection) => (
                 <Link
                   key={collection.id}
                   to={`/collections/${collection.handle}`}
                   className="group relative overflow-hidden rounded-2xl bg-gradient-card hover:shadow-lg transition-all duration-300 hover:-translate-y-1"
                 >
                   <div className="aspect-[4/3] overflow-hidden">
-                    <img
-                      src={collection.image}
-                      alt={collection.title}
-                      className="h-full w-full object-cover group-hover:scale-110 transition-transform duration-500"
+                    <img 
+                      src={collection.image?.url || collection.image} 
+                      alt={collection.image?.altText || collection.title}
+                      className="w-full h-full object-cover"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
                   </div>
                   
                   <div className="absolute bottom-0 left-0 right-0 p-6 text-white">
                     <div className="flex items-center gap-2 mb-2">
-                      <collection.icon className="h-5 w-5" />
-                      <span className="text-sm opacity-90">{collection.productCount} products</span>
+                      {collection.icon && <collection.icon className="h-5 w-5" />}
+                      <span className="text-sm opacity-90">Collection</span>
                     </div>
                     <h3 className="text-xl font-semibold mb-2">{collection.title}</h3>
                     <p className="text-sm opacity-90 mb-4">{collection.description}</p>
@@ -176,7 +127,7 @@ export default function Index() {
               ))}
             </div>
           </div>
-        </section>
+        </section> */}
         
         {/* Featured Products */}
         <section className="py-16">
@@ -203,9 +154,10 @@ export default function Index() {
             </div>
             
             <ProductGrid 
-              title="" 
+              title="Featured Products" 
               showFilters={false} 
               products={featuredProducts}
+              loading={loading}
             />
           </div>
         </section>

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Minus, Plus, Trash2, ShoppingBag, ArrowLeft } from 'lucide-react';
+import { Minus, Plus, Trash2, ShoppingBag, ArrowLeft, CreditCard, Banknote } from 'lucide-react';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import { Button } from '@/components/ui/button';
@@ -8,12 +8,32 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
 import { useCart } from '@/contexts/CartContext';
-import { formatPrice } from '@/lib/shopify';
+import { formatPrice, createCheckout } from '@/lib/shopify';
 import { toast } from '@/hooks/use-toast';
+ 
+
+// MSG91 default UI SDK global (no exposed methods)
+declare global {
+  interface Window { initSendOTP?: (config: any) => void; }
+}
 
 export default function Cart() {
   const { cart, updateQuantity, removeFromCart, clearCart, subtotal, isLoading } = useCart();
   const [isCheckingOut, setIsCheckingOut] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState<'online' | 'cod'>('online');
+
+  // Trigger MSG91 default Web SDK UI only for COD
+  function triggerMSG91Widget(redirectUrl: string) {
+    const configScript = document.createElement('script');
+    configScript.type = 'text/javascript';
+    configScript.text = `var configuration = {\n  widgetId: "356979703250363635333330",\n  tokenAuth: "470772TdHJv1nqR268d58339P1",\n  identifier: "",\n  exposeMethods: false,\n  success: (data) => {\n      console.log('success response', data);\n      window.location.href = ${JSON.stringify(redirectUrl)};\n  },\n  failure: (error) => {\n      console.log('failure reason', error);\n  }\n};`;
+    document.body.appendChild(configScript);
+    const sdkScript = document.createElement('script');
+    sdkScript.type = 'text/javascript';
+    sdkScript.src = 'https://verify.msg91.com/otp-provider.js';
+    sdkScript.onload = () => { window.initSendOTP && (window as any).configuration && window.initSendOTP((window as any).configuration); };
+    document.body.appendChild(sdkScript);
+  }
 
   const handleCheckout = async () => {
     if (cart.length === 0) {
@@ -27,20 +47,46 @@ export default function Cart() {
 
     setIsCheckingOut(true);
     
-    // Simulate checkout process - replace with actual Shopify checkout
-    setTimeout(() => {
+    try {
+      // Create line items for Shopify checkout
+      const lineItems = cart.map(item => ({
+        variantId: item.variantId,
+        quantity: item.quantity
+      }));
+
+      // Create checkout with Shopify
+      const checkout = await createCheckout(lineItems);
+      
+      if (checkout && checkout.webUrl) {
+        if (paymentMethod === 'cod') {
+          triggerMSG91Widget(checkout.webUrl);
+        } else {
+          toast({
+            title: "Redirecting to checkout",
+            description: "Taking you to secure Shopify checkout...",
+          });
+          window.location.href = checkout.webUrl;
+        }
+      } else {
+        throw new Error('Failed to create checkout URL');
+      }
+    } catch (error) {
+      console.error('Checkout error:', error);
       toast({
-        title: "Checkout initiated",
-        description: "Redirecting to secure checkout...",
+        title: "Checkout failed",
+        description: error.message || "Failed to create checkout. Please try again.",
+        variant: "destructive",
       });
+    } finally {
       setIsCheckingOut(false);
-      // In real implementation, redirect to Shopify checkout URL
-    }, 2000);
+    }
   };
 
-  const tax = subtotal * 0.08; // 8% tax
-  const shipping = subtotal > 50 ? 0 : 9.99;
-  const total = subtotal + tax + shipping;
+  // Let Shopify handle all pricing calculations (tax, shipping, etc.)
+  // Only show subtotal from our cart, Shopify checkout will handle the rest
+  const total = subtotal;
+
+  // No custom SDK methods needed for default UI
 
   if (cart.length === 0) {
     return (
@@ -97,7 +143,7 @@ export default function Cart() {
               <p className="text-muted-foreground">
                 {cart.length} {cart.length === 1 ? 'item' : 'items'} in your cart
               </p>
-            </div>
+            </div>  
             
             <Button
               variant="outline"
@@ -210,21 +256,7 @@ export default function Cart() {
                     <div className="flex justify-between">
                       <span className="text-muted-foreground">Subtotal</span>
                       <span className="text-foreground">
-                        ${subtotal.toFixed(2)}
-                      </span>
-                    </div>
-                    
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Shipping</span>
-                      <span className="text-foreground">
-                        {shipping === 0 ? 'Free' : `$${shipping.toFixed(2)}`}
-                      </span>
-                    </div>
-                    
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Tax</span>
-                      <span className="text-foreground">
-                        ${tax.toFixed(2)}
+                        {formatPrice(subtotal.toString(), 'INR')}
                       </span>
                     </div>
                     
@@ -233,18 +265,56 @@ export default function Cart() {
                     <div className="flex justify-between font-semibold text-lg">
                       <span className="text-foreground">Total</span>
                       <span className="text-foreground">
-                        ${total.toFixed(2)}
+                        {formatPrice(total.toString(), 'INR')}
                       </span>
                     </div>
                   </div>
                   
-                  {shipping > 0 && (
-                    <div className="mt-4 p-3 bg-muted/50 rounded-lg">
-                      <p className="text-sm text-muted-foreground">
-                        Add ${(50 - subtotal).toFixed(2)} more for free shipping!
-                      </p>
-                    </div>
-                  )}
+                  <div className="mt-4 p-3 bg-muted/50 rounded-lg">
+                    <p className="text-sm text-muted-foreground">
+                      Final pricing including taxes and shipping will be calculated at checkout
+                    </p>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Payment Method Selection */}
+              <Card>
+                <CardContent className="p-6">
+                  <h3 className="font-semibold text-foreground mb-4">Payment Method</h3>
+                  <div className="space-y-3">
+                    <label className="flex items-center space-x-3 p-3 border rounded-lg cursor-pointer hover:bg-muted/50 transition-colors">
+                      <input
+                        type="radio"
+                        name="paymentMethod"
+                        value="online"
+                        checked={paymentMethod === 'online'}
+                        onChange={(e) => setPaymentMethod(e.target.value as 'online' | 'cod')}
+                        className="h-4 w-4 text-brand-red focus:ring-brand-red"
+                      />
+                      <CreditCard className="h-5 w-5 text-muted-foreground" />
+                      <div className="flex-1">
+                        <div className="font-medium text-foreground">Online Payment</div>
+                        <div className="text-sm text-muted-foreground">UPI, Net Banking, Cards</div>
+                      </div>
+                    </label>
+
+                    <label className="flex items-center space-x-3 p-3 border rounded-lg cursor-pointer hover:bg-muted/50 transition-colors">
+                      <input
+                        type="radio"
+                        name="paymentMethod"
+                        value="cod"
+                        checked={paymentMethod === 'cod'}
+                        onChange={(e) => setPaymentMethod(e.target.value as 'online' | 'cod')}
+                        className="h-4 w-4 text-brand-red focus:ring-brand-red"
+                      />
+                      <Banknote className="h-5 w-5 text-muted-foreground" />
+                      <div className="flex-1">
+                        <div className="font-medium text-foreground">Cash on Delivery</div>
+                        <div className="text-sm text-muted-foreground">OTP verification required</div>
+                      </div>
+                    </label>
+                  </div>
                 </CardContent>
               </Card>
 
@@ -283,3 +353,5 @@ export default function Cart() {
     </div>
   );
 }
+
+// No helpers needed for default UI flow

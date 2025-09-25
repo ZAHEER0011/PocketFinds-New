@@ -6,87 +6,6 @@ import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import ProductCard from './ProductCard';
 
-// Mock product data - replace with real Shopify data
-const mockProducts = [
-  {
-    id: '1',
-    title: 'Smart Wireless Earbuds Pro',
-    handle: 'smart-wireless-earbuds-pro',
-    description: 'Premium sound quality with active noise cancellation',
-    images: [
-      { id: '1', url: 'https://images.unsplash.com/photo-1572569511254-d8f925fe2cbb?w=400', altText: 'Wireless Earbuds' }
-    ],
-    variants: [{
-      id: 'v1',
-      title: 'Default',
-      availableForSale: true,
-      price: { amount: '89.99', currencyCode: 'USD' },
-      compareAtPrice: { amount: '149.99', currencyCode: 'USD' }
-    }],
-    priceRange: {
-      minVariantPrice: { amount: '89.99', currencyCode: 'USD' },
-      maxVariantPrice: { amount: '89.99', currencyCode: 'USD' }
-    }
-  },
-  {
-    id: '2',
-    title: 'LED Smart Bulb Set',
-    handle: 'led-smart-bulb-set',
-    description: '16 million colors, voice control compatible',
-    images: [
-      { id: '2', url: 'https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=400', altText: 'Smart Bulb' }
-    ],
-    variants: [{
-      id: 'v2',
-      title: 'Default',
-      availableForSale: true,
-      price: { amount: '24.99', currencyCode: 'USD' }
-    }],
-    priceRange: {
-      minVariantPrice: { amount: '24.99', currencyCode: 'USD' },
-      maxVariantPrice: { amount: '24.99', currencyCode: 'USD' }
-    }
-  },
-  {
-    id: '3',
-    title: 'Portable Phone Stand',
-    handle: 'portable-phone-stand',
-    description: 'Adjustable desk stand for phones and tablets',
-    images: [
-      { id: '3', url: 'https://images.unsplash.com/photo-1580910051074-3eb694886505?w=400', altText: 'Phone Stand' }
-    ],
-    variants: [{
-      id: 'v3',
-      title: 'Default',
-      availableForSale: true,
-      price: { amount: '15.99', currencyCode: 'USD' },
-      compareAtPrice: { amount: '29.99', currencyCode: 'USD' }
-    }],
-    priceRange: {
-      minVariantPrice: { amount: '15.99', currencyCode: 'USD' },
-      maxVariantPrice: { amount: '15.99', currencyCode: 'USD' }
-    }
-  },
-  {
-    id: '4',
-    title: 'USB-C Hub 7-in-1',
-    handle: 'usb-c-hub-7-in-1',
-    description: 'Multi-port hub with HDMI, USB 3.0, and card readers',
-    images: [
-      { id: '4', url: 'https://images.unsplash.com/photo-1625842268584-8f3296236761?w=400', altText: 'USB Hub' }
-    ],
-    variants: [{
-      id: 'v4',
-      title: 'Default',
-      availableForSale: false,
-      price: { amount: '39.99', currencyCode: 'USD' }
-    }],
-    priceRange: {
-      minVariantPrice: { amount: '39.99', currencyCode: 'USD' },
-      maxVariantPrice: { amount: '39.99', currencyCode: 'USD' }
-    }
-  }
-];
 
 const sortOptions = [
   { label: 'Best Selling', value: 'best-selling' },
@@ -108,12 +27,14 @@ interface ProductGridProps {
   title?: string;
   showFilters?: boolean;
   products?: any[];
+  loading?: boolean;
 }
 
 export default function ProductGrid({ 
   title = 'All Products', 
   showFilters = true,
-  products = mockProducts 
+  products = [],
+  loading = false
 }: ProductGridProps) {
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [sortBy, setSortBy] = useState('best-selling');
@@ -130,12 +51,12 @@ export default function ProductGrid({
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div>
+        {/* <div>
           <h1 className="text-2xl font-heading font-bold text-foreground">{title}</h1>
           <p className="text-muted-foreground">
             Showing {filteredProducts.length} of {products.length} products
           </p>
-        </div>
+        </div> */}
 
         {showFilters && (
           <div className="flex items-center gap-3">
@@ -250,7 +171,21 @@ export default function ProductGrid({
 
         {/* Products Grid */}
         <div className="flex-1">
-          {viewMode === 'grid' ? (
+          {loading ? (
+            // Loading skeleton
+            <div className="product-grid">
+              {Array.from({ length: 8 }).map((_, index) => (
+                <div key={index} className="border rounded-lg overflow-hidden animate-pulse">
+                  <div className="aspect-square bg-muted"></div>
+                  <div className="p-4 space-y-2">
+                    <div className="h-4 bg-muted rounded w-3/4"></div>
+                    <div className="h-3 bg-muted rounded w-1/2"></div>
+                    <div className="h-4 bg-muted rounded w-1/4"></div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : viewMode === 'grid' ? (
             <div className="product-grid">
               {filteredProducts.map((product) => (
                 <ProductCard key={product.id} product={product} />
@@ -267,9 +202,9 @@ export default function ProductGrid({
             </div>
           )}
 
-          {filteredProducts.length === 0 && (
+          {!loading && filteredProducts.length === 0 && (
             <div className="text-center py-12">
-              <p className="text-muted-foreground">No products found matching your criteria.</p>
+              <p className="text-muted-foreground">Much more products are coming — products will appear here once added in Shopify admin.</p>
               <Button
                 variant="brand"
                 className="mt-4"
